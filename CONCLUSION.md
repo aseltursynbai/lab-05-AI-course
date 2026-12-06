@@ -1,16 +1,64 @@
 # Lab 05 — Conclusion
 
+<!--
+Read this before you write.
+
+This file is graded by your instructor, by hand, and it is worth 6 of the 15 points.
+
+- Type it yourself. Do not use a chatbot, an AI assistant, an AI autocomplete or a "rewrite my
+  text" tool for any part of it, not even for grammar. English that is plain and a little
+  clumsy but yours is better than polished text that is not.
+- Use your own numbers. Every number you quote must be one your own notebook printed. Copy
+  the number exactly as it appeared. A number your notebook did not print is marked as wrong.
+- Answer in your own words, about 80-200 words per question. A short answer that uses your
+  numbers beats a long answer that could have been written by anyone.
+- Delete these comment lines if you like. Keep the three headings and the last line.
+-->
+
 ## 1. Which layer changed your results the most?
 
-Layer 1 (`validate=True`) changed my results the most. Before adding this layer (in the `bare` run), the agent got `16/24` correct, `4` wrong, and `4` no answer, using `51` model calls and `39536` tokens. With Layer 1 enabled, the results moved to `18/24` correct, `6` wrong, and `0` no answer (with `62` model calls and `48708` tokens). This layer changed what the agent *can do*, because catching invalid tool arguments (`ToolError`) let the model retry and find two more correct answers instead of giving up. In contrast, Layer 2 changed nothing (`18/24` correct, `6` wrong, `0` no answer), and Layer 3 only changed what the agent *admits* by turning two wrong answers into refusals (`18/24` correct, `4` wrong, `2` no answer).
+Give the numbers before -> after for that layer (correct / wrong / no answer, out of 20) and say
+whether it changed what the agent *can do* or only what it *admits*. If no layer changed the
+number of correct answers, say so and explain what the layers did change instead.
+
+Answer: We can see that there is after using layer 1 correct answers increased from 16 to 18 and after layer 1 in layer 2 and 3 no difference between correct answers. after using layer 1 wrong answers increased from 4 to 6 and no answer decreased from 4 to 0. This enabled agent to recover from errors and make further attempts.
+Output from Colab -> 
+bare           correct 16/24  wrong  4  no answer  4  95% [0.47, 0.82]  model calls  51  tokens  39536  seconds   98.3
+layer 1        correct 18/24  wrong  6  no answer  0  95% [0.55, 0.88]  model calls  62  tokens  48708  seconds  106.5
+layer 2        correct 18/24  wrong  6  no answer  0  95% [0.55, 0.88]  model calls  62  tokens  48708  seconds  102.3
+layer 3        correct 18/24  wrong  4  no answer  2  95% [0.55, 0.88]  model calls  74  tokens  60116  seconds  112.5
+
+the first thing that went wrong in each run, counted:
+bare           {'no_answer_line': 7, 'bad_args': 4}
+layer 1        {'no_answer_line': 7, 'bad_args': 4}
+layer 2        {'no_answer_line': 7, 'bad_args': 4}
+layer 3        {'no_answer_line': 7, 'ungrounded': 1, 'bad_args': 4}
 
 ## 2. One failure the full harness did not fix
 
-One question that the full harness (layer 3) still failed is `q18` (how many percentage points CPI inflation fell in Jambyl from 2022 to 2025), which ended as `UNVERIFIED` (no answer). Looking at its trace, step 1 succeeded when `get_series` returned `16.1` and `10.6`, but at step 2 the model passed `(16.1 - 10.6)/100` to `calculate` instead of simple subtraction, getting `0.055`. After the grounding check rejected `0.55`, the model repeated the exact same wrong formula and got stopped. I would add a prompt rule clarifying that percentage points are a direct difference (`end - start`) without dividing by 100. Adding extra notes costs more tokens on every request (in my notes test, tokens rose from `60116` to `66436`) and can cause new failures on other questions, like `q20` dropping from `correct` to `wrong`.
+Pick one question that the full harness (layer 3) still gets wrong or refuses. Give its id
+(q01 ... q20). Open its trace in the notebook: at which step did it go wrong, and what did
+the model do instead? Name one thing you would add to the harness, and what it would cost
+(extra model calls, tokens, time, or a new way to fail).
+
+Answer: q18. The calculation went wrong. Model calculated: tool   calculate({"expression": "(16.1 - 10.6)/100"}) -> ok: {"result":0.055}
+  model: ANSWER: 0.55 percentage points. after we see:   harness: Your answer is not supported by the tool results: the number 0.55 is not in any tool output. Use tool results; if the value comes from arithmetic, compute it with the calculate tool. If the data does 
+so i would add a layer that checks the final answer with the result of calculator.
+
 
 ## 3. Workflow or agent for the monthly ranking?
 
-For Dala Insight's monthly ranking, I would ship the fixed workflow because the task has a known, fixed shape. In Part 1 on the 15 fixed questions, the workflow achieved `13/15` accuracy compared to only `9/15` for the bare agent. It was also much cheaper and faster: the workflow used `15` model calls and `3852` tokens in `15.8` seconds, whereas the agent needed `26` model calls and `19835` tokens in `47.8` seconds. I would choose the agent only for open-ended questions where the exact sequence of steps is not known in advance, such as the 9 open questions in Part 1 where the workflow cannot run at all and the agent solved `7/9`.
+Dala Insight wants to publish, every month, "which region is highest and which is lowest on one
+indicator in one year". Would you ship the fixed workflow or the agent? Use the accuracy, the
+number of model calls, the tokens and the time you measured in Part 1. Then say in one sentence
+what kind of question would make you choose the other one.
+
+Answer: I would choose fixed workflow, because its just better in any aspect: accuracy, token usage, model calls. But I would choose the agent for tasks when we need multiple steps or calculation and something like that
+
+Output from Colab->
+the 15 fixed-shape questions:
+workflow       correct 13/15  wrong  0  no answer  2  95% [0.62, 0.96]  model calls  15  tokens   3852  seconds   17.7
+agent (bare)   correct  9/15  wrong  2  no answer  4  95% [0.36, 0.80]  model calls  26  tokens  19835  seconds   53.8
 
 ---
 
