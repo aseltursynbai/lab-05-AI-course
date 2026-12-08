@@ -1,4 +1,5 @@
- **# Lab 05 - Conclusion**
+## 
+# Lab 05 — Conclusion
 
 <!--
 Read this before you write.
@@ -14,51 +15,30 @@ This file is graded by your instructor, by hand, and it is worth 6 of the 15 poi
   numbers beats a long answer that could have been written by anyone.
 - Delete these comment lines if you like. Keep the three headings and the last line.
 -->
+1. Which layer changed your results the most?
 
-## 1. Which layer changed your results the most?
+Layer 1 had the biggest impact on the results. Before and after, out of 24 questions, the bare loop got 16 correct / 4 wrong / 4 no answer. Layer 1 got 18/6/0. The number of correct answers increased from 16 to 18, and no answers decreased to 0. However, wrong answers also increased from 4 to 6. It changed what the agent can do. In the bare loop, all four alias questions q21-q24 stopped at the first tool error. With Layer 1, the error was sent back to the model. The model called list_regions and tried again. q23 and q24 became correct, but q21 and q22 became incorrect.
 
-Give the numbers before -> after for that layer (correct / wrong / no answer, out of 20) and say
-whether it changed what the agent *can do* or only what it *admits*. If no layer changed the
-number of correct answers, say so and explain what the layers did change instead.
-
-Answer: We can see that there is after using layer 1 correct answers increased from 16 to 18 and after layer 1 in layer 2 and 3 no difference between correct answers. after using layer 1 wrong answers increased from 4 to 6 and no answer decreased from 4 to 0. This enabled agent to recover from errors and make further attempts.
-Output from Colab -> 
-bare           correct 16/24  wrong  4  no answer  4  95% [0.47, 0.82]  model calls  51  tokens  39536  seconds   98.3
-layer 1        correct 18/24  wrong  6  no answer  0  95% [0.55, 0.88]  model calls  62  tokens  48708  seconds  106.5
-layer 2        correct 18/24  wrong  6  no answer  0  95% [0.55, 0.88]  model calls  62  tokens  48708  seconds  102.3
-layer 3        correct 18/24  wrong  4  no answer  2  95% [0.55, 0.88]  model calls  74  tokens  60116  seconds  112.5
-
-the first thing that went wrong in each run, counted:
-bare           {'no_answer_line': 7, 'bad_args': 4}
-layer 1        {'no_answer_line': 7, 'bad_args': 4}
-layer 2        {'no_answer_line': 7, 'bad_args': 4}
-layer 3        {'no_answer_line': 7, 'ungrounded': 1, 'bad_args': 4}
+Layer 2 made no difference: it had the same result as Layer 1, 18/6/0. Layer 3 only changed the results from 18/6/0 to 18/4/2. The number of correct answers remained 18, but two wrong answers, q18 and q22, became no answers.
 
 ## 2. One failure the full harness did not fix
 
-Pick one question that the full harness (layer 3) still gets wrong or refuses. Give its id
-(q01 ... q20). Open its trace in the notebook: at which step did it go wrong, and what did
-the model do instead? Name one thing you would add to the harness, and what it would cost
-(extra model calls, tokens, time, or a new way to fail).
+I chose q21, "What was the unemployment rate in Nur-Sultan in 2022?" Layer 3 gave the answer 3.9%, which was incorrect. In the trace, step 1 was get_series with Nur-Sultan. The tool returned Unknown region. In step 2, the model called list_regions. The mistake happened in step 3. The model used Almaty city instead of Astana and then returned 3.9%.
 
-Answer: q18. The calculation went wrong. Model calculated: tool   calculate({"expression": "(16.1 - 10.6)/100"}) -> ok: {"result":0.055}
-  model: ANSWER: 0.55 percentage points. after we see:   harness: Your answer is not supported by the tool results: the number 0.55 is not in any tool output. Use tool results; if the value comes from arithmetic, compute it with the calculate tool. If the data does 
-so i would add a layer that checks the final answer with the result of calculator.
+The harness did not detect this issue. The number 3.9 was actually in the tool output, so the grounding check showed OK. However, a number from a tool is not always the correct number for the question.
+
+I would add another check: the region in the last tool call must match the place mentioned in the question. For example, an additional model call could ask: "Is Almaty city the same place as Nur-Sultan?" The disadvantage is that it would require more model calls and tokens. I did not measure the exact cost. It could also create a new type of failure because the same small model might agree with an incorrect region.
 
 ## 3. Workflow or agent for the monthly ranking?
 
-Dala Insight wants to publish, every month, "which region is highest and which is lowest on one
-indicator in one year". Would you ship the fixed workflow or the agent? Use the accuracy, the
-number of model calls, the tokens and the time you measured in Part 1. Then say in one sentence
-what kind of question would make you choose the other one.
+I would choose the fixed workflow. The monthly question always follows the same structure: one indicator, one year, highest and lowest. In Part 1, for the 15 fixed-shape questions, the workflow got 13 correct, 0 wrong and 2 no answers. It required 15 model calls, 3852 tokens and 17 seconds.
 
-Answer: I would choose fixed workflow, because its just better in any aspect: accuracy, token usage, model calls. But I would choose the agent for tasks when we need multiple steps or calculation and something like that
+The bare agent got 9 correct, 2 wrong and 4 no answers. It required 26 model calls, 19835 tokens and 56 seconds. Therefore, the workflow performed better in every measurement.
 
-Output from Colab->
-the 15 fixed-shape questions:
-workflow       correct 13/15  wrong  0  no answer  2  95% [0.62, 0.96]  model calls  15  tokens   3852  seconds   17.7
-agent (bare)   correct  9/15  wrong  2  no answer  4  95% [0.36, 0.80]  model calls  26  tokens  19835  seconds   53.8
+The workflow failed only on q21 and q22, which were alias questions. A ranking question does not include a region name, so this issue does not occur. The agent made mistakes on q9 and q11, both lowest questions, while the workflow answered them correctly.
 
+This is only 15 questions, so the evidence is limited. I would choose the agent for a question where the steps are not clear in advance, for example, calculating a percentage change or working with a region that has an unusual name.
+ 
 ---
 
-I wrote this file myself, without any AI tool.
+I wrote this file myself, without using any AI tools.
