@@ -1,5 +1,5 @@
 ## 
-# Lab 05 — Conclusion
+# Lab 05 - Conclusion
 
 <!--
 Read this before you write.
